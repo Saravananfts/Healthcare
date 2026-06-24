@@ -1,0 +1,1029 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R] /Count 10 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1929 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+() Tj
+T*
+(HealthCare App: Session, JWT Token, and WebSocket Force Logout) Tj
+T*
+(================================================================) Tj
+T*
+() Tj
+T*
+(1. Big Picture) Tj
+T*
+(--------------) Tj
+T*
+(Your application uses JWT token authentication. This means the backend does not store a) Tj
+T*
+(traditional server session for every logged-in user. Instead, after login, the backend) Tj
+T*
+(gives the frontend a signed token. The frontend stores it and sends it with API) Tj
+T*
+(requests.) Tj
+T*
+() Tj
+T*
+(Now you also added WebSocket. WebSocket is used only to send an instant logout message) Tj
+T*
+(from backend to frontend when a hospital or scan center is deactivated.) Tj
+T*
+() Tj
+T*
+(So there are two protections:) Tj
+T*
+() Tj
+T*
+(1\) JWT + DB active check) Tj
+T*
+(   - Used for login and normal API requests.) Tj
+T*
+(   - Prevents inactive users from logging in.) Tj
+T*
+(   - Blocks future API calls if hospital/scan center becomes inactive.) Tj
+T*
+() Tj
+T*
+(2\) WebSocket force logout) Tj
+T*
+(   - Used for already-open browser tabs.) Tj
+T*
+(   - Backend pushes a FORCE_LOGOUT message instantly.) Tj
+T*
+(   - Frontend clears sessionStorage and redirects to login.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(2. What Is A Session In This App?) Tj
+T*
+(---------------------------------) Tj
+T*
+(In old server-side systems, a session means backend stores login state in) Tj
+T*
+(memory/database.) Tj
+T*
+() Tj
+T*
+(In your app, the frontend stores login state in browser sessionStorage:) Tj
+T*
+() Tj
+T*
+(- auth_token) Tj
+T*
+(- user_id) Tj
+T*
+(- role) Tj
+T*
+(- email) Tj
+T*
+(- username) Tj
+T*
+(- hospital/other info) Tj
+T*
+() Tj
+T*
+(When user closes browser tab, sessionStorage is cleared by the browser.) Tj
+T*
+() Tj
+T*
+(Important: The backend does not automatically know when a tab is open. That is why) Tj
+T*
+(WebSocket is needed for instant logout.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(3. What Is A JWT Token?) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1259 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(-----------------------) Tj
+T*
+(JWT means JSON Web Token.) Tj
+T*
+() Tj
+T*
+(After successful login, backend creates a token like:) Tj
+T*
+() Tj
+T*
+(Header.Payload.Signature) Tj
+T*
+() Tj
+T*
+(Example payload:) Tj
+T*
+() Tj
+T*
+({) Tj
+T*
+(  "sub": "Saravanan@r.com",) Tj
+T*
+(  "iat": 1781949071,) Tj
+T*
+(  "exp": 1782035471) Tj
+T*
+(}) Tj
+T*
+() Tj
+T*
+(Meaning:) Tj
+T*
+() Tj
+T*
+(- sub = username/email) Tj
+T*
+(- iat = issued time) Tj
+T*
+(- exp = expiry time) Tj
+T*
+(- signature = proves token was created by backend) Tj
+T*
+() Tj
+T*
+(Frontend sends this token on API calls:) Tj
+T*
+() Tj
+T*
+(Authorization: Bearer <token>) Tj
+T*
+() Tj
+T*
+(Backend reads the token, validates it, extracts username, and identifies the user.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(4. Login Flow From Start To End) Tj
+T*
+(-------------------------------) Tj
+T*
+(Step 1: User enters username and password.) Tj
+T*
+() Tj
+T*
+(Step 2: Frontend calls:) Tj
+T*
+() Tj
+T*
+(POST /api/auth/signin) Tj
+T*
+() Tj
+T*
+(Body:) Tj
+T*
+() Tj
+T*
+({) Tj
+T*
+(  "username": "user@email.com",) Tj
+T*
+(  "password": "password") Tj
+T*
+(}) Tj
+T*
+() Tj
+T*
+(Step 3: Backend checks username/password using Spring Security.) Tj
+T*
+() Tj
+T*
+(Step 4: Backend checks whether the user is active.) Tj
+T*
+() Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 1450 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(For scan center users:) Tj
+T*
+(- scan center owner) Tj
+T*
+(- radiologist) Tj
+T*
+(- scan assistant) Tj
+T*
+() Tj
+T*
+(Backend checks scan_centers.is_active and scan_centers.status.) Tj
+T*
+() Tj
+T*
+(For hospital users:) Tj
+T*
+(- hospital owner) Tj
+T*
+(- doctor) Tj
+T*
+(- nurse) Tj
+T*
+(- receptionist) Tj
+T*
+(- token operator) Tj
+T*
+() Tj
+T*
+(Backend checks hospitals.isactive.) Tj
+T*
+() Tj
+T*
+(Step 5: If active, backend returns JWT token and user details.) Tj
+T*
+() Tj
+T*
+(Step 6: Frontend stores details in sessionStorage.) Tj
+T*
+() Tj
+T*
+(Step 7: Frontend opens WebSocket connection and subscribes to:) Tj
+T*
+() Tj
+T*
+(/topic/user/{user_id}/session) Tj
+T*
+() Tj
+T*
+(Example:) Tj
+T*
+() Tj
+T*
+(/topic/user/291/session) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(5. Normal API Request Flow) Tj
+T*
+(--------------------------) Tj
+T*
+(When frontend calls any API, it sends:) Tj
+T*
+() Tj
+T*
+(Authorization: Bearer <token>) Tj
+T*
+() Tj
+T*
+(Backend AuthTokenFilter does:) Tj
+T*
+() Tj
+T*
+(1\) Read Authorization header.) Tj
+T*
+(2\) Validate JWT token.) Tj
+T*
+(3\) Extract username from token.) Tj
+T*
+(4\) Check scan center active status if user belongs to scan center.) Tj
+T*
+(5\) Check hospital active status if user belongs to hospital.) Tj
+T*
+(6\) If active, allow request.) Tj
+T*
+(7\) If inactive, return 401 Unauthorized.) Tj
+T*
+() Tj
+T*
+(This is backup security. Even if WebSocket fails, the next API call is blocked.) Tj
+T*
+() Tj
+T*
+() Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 1471 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(6. WebSocket Flow After Login) Tj
+T*
+(-----------------------------) Tj
+T*
+(Frontend connects once after login/app load:) Tj
+T*
+() Tj
+T*
+(/ws) Tj
+T*
+() Tj
+T*
+(With STOMP, frontend subscribes to:) Tj
+T*
+() Tj
+T*
+(/topic/user/{user_id}/session) Tj
+T*
+() Tj
+T*
+(Backend does not send anything during normal active usage.) Tj
+T*
+() Tj
+T*
+(If user is active:) Tj
+T*
+(- WebSocket stays connected.) Tj
+T*
+(- No logout message is sent.) Tj
+T*
+(- User continues using app normally.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(7. What Happens When Scan Center Is Deactivated?) Tj
+T*
+(------------------------------------------------) Tj
+T*
+(Step 1: Admin deactivates scan center from admin screen.) Tj
+T*
+() Tj
+T*
+(Step 2: Backend updateCenter\(\) changes:) Tj
+T*
+() Tj
+T*
+(scan_centers.status = DEACTIVE) Tj
+T*
+(scan_centers.is_active = false) Tj
+T*
+(radiologists.isactive = false) Tj
+T*
+(scan_assistants.isactive = false) Tj
+T*
+() Tj
+T*
+(Step 3: Backend collects all user IDs linked to that scan center:) Tj
+T*
+() Tj
+T*
+(- radiologists.user_id) Tj
+T*
+(- scan_assistants.user_id) Tj
+T*
+() Tj
+T*
+(Step 4: Backend sends WebSocket message to each user topic:) Tj
+T*
+() Tj
+T*
+(/topic/user/{user_id}/session) Tj
+T*
+() Tj
+T*
+(Payload:) Tj
+T*
+() Tj
+T*
+({) Tj
+T*
+(  "type": "FORCE_LOGOUT",) Tj
+T*
+(  "center_id": 29,) Tj
+T*
+(  "message": "Your scan center has been deactivated. Please login again.") Tj
+T*
+(}) Tj
+T*
+() Tj
+T*
+(Step 5: Frontend receives message.) Tj
+T*
+() Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 1455 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(Step 6: Frontend does:) Tj
+T*
+() Tj
+T*
+(sessionStorage.clear\(\);) Tj
+T*
+(router.navigateByUrl\('/login'\);) Tj
+T*
+() Tj
+T*
+(Result: User is logged out immediately without waiting for another API call.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(8. What Happens When Hospital Is Deactivated?) Tj
+T*
+(---------------------------------------------) Tj
+T*
+(Step 1: Admin deactivates hospital.) Tj
+T*
+() Tj
+T*
+(Step 2: Backend updates:) Tj
+T*
+() Tj
+T*
+(hospitals.isactive = false) Tj
+T*
+() Tj
+T*
+(Step 3: Backend collects all users linked to that hospital:) Tj
+T*
+() Tj
+T*
+(- hospitals.user_id) Tj
+T*
+(- doctors.user_id) Tj
+T*
+(- nurses.user_id) Tj
+T*
+(- receptionist.user_id) Tj
+T*
+(- tokenist.user_id) Tj
+T*
+() Tj
+T*
+(Step 4: Backend sends WebSocket message to each user topic:) Tj
+T*
+() Tj
+T*
+(/topic/user/{user_id}/session) Tj
+T*
+() Tj
+T*
+(Payload:) Tj
+T*
+() Tj
+T*
+({) Tj
+T*
+(  "type": "FORCE_LOGOUT",) Tj
+T*
+(  "hospital_id": 63,) Tj
+T*
+(  "message": "Your hospital has been deactivated. Please login again.") Tj
+T*
+(}) Tj
+T*
+() Tj
+T*
+(Step 5: Frontend receives message and logs out.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(9. What If Hospital Or Scan Center Is Not Deactivated?) Tj
+T*
+(------------------------------------------------------) Tj
+T*
+(Nothing special happens.) Tj
+T*
+() Tj
+T*
+(- User logs in.) Tj
+T*
+(- Token is stored.) Tj
+T*
+(- WebSocket connects.) Tj
+T*
+(- User subscribes to topic.) Tj
+T*
+(- Backend sends no FORCE_LOGOUT message.) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 14 0 R >>
+endobj
+14 0 obj
+<< /Length 1604 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(- User continues normally.) Tj
+T*
+(- API calls continue working until token expires or user logs out.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(10. Why WebSocket Instead Of Polling API?) Tj
+T*
+(-----------------------------------------) Tj
+T*
+(Polling method:) Tj
+T*
+(- UI calls /validate-session every 10 or 30 seconds.) Tj
+T*
+(- Logout happens only after next polling call.) Tj
+T*
+(- Extra API calls keep running.) Tj
+T*
+() Tj
+T*
+(WebSocket method:) Tj
+T*
+(- UI connects once.) Tj
+T*
+(- Backend pushes message instantly.) Tj
+T*
+(- No repeated API calls needed.) Tj
+T*
+(- Better for instant logout.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(11. Backend Files Involved) Tj
+T*
+(--------------------------) Tj
+T*
+(WebSocketConfig.java) Tj
+T*
+(- Enables WebSocket/STOMP.) Tj
+T*
+(- Endpoint: /ws) Tj
+T*
+(- Broker topic prefix: /topic) Tj
+T*
+() Tj
+T*
+(ScanServiceImpl.java) Tj
+T*
+(- Sends FORCE_LOGOUT when scan center is deactivated.) Tj
+T*
+() Tj
+T*
+(ProfileServiceImpl.java) Tj
+T*
+(- Sends FORCE_LOGOUT when hospital is deactivated.) Tj
+T*
+() Tj
+T*
+(AuthController.java) Tj
+T*
+(- Handles login.) Tj
+T*
+(- Blocks login if hospital/scan center is inactive.) Tj
+T*
+() Tj
+T*
+(AuthTokenFilter.java) Tj
+T*
+(- Validates JWT on API requests.) Tj
+T*
+(- Blocks inactive hospital/scan center users with 401.) Tj
+T*
+() Tj
+T*
+(ScanCentersRepository.java) Tj
+T*
+(- Finds active/inactive scan center for a username.) Tj
+T*
+() Tj
+T*
+(HospitalsRepository.java) Tj
+T*
+(- Finds active/inactive hospital for a username.) Tj
+T*
+(- Finds all user IDs for a hospital.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(12. Frontend Files/Logic Needed) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 16 0 R >>
+endobj
+16 0 obj
+<< /Length 1757 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(-------------------------------) Tj
+T*
+(Frontend needs a WebSocket service.) Tj
+T*
+() Tj
+T*
+(Required libraries:) Tj
+T*
+() Tj
+T*
+(npm install sockjs-client @stomp/stompjs) Tj
+T*
+() Tj
+T*
+(Frontend should connect after login or app load if token exists.) Tj
+T*
+() Tj
+T*
+(Do not hardcode IP address. Build WebSocket URL from environment API URL.) Tj
+T*
+() Tj
+T*
+(Example:) Tj
+T*
+() Tj
+T*
+(const API_BASE = environment.apiUrl;) Tj
+T*
+(const WS_BASE = API_BASE.replace\(/\\/api\\/?$/, ''\);) Tj
+T*
+() Tj
+T*
+(Local:) Tj
+T*
+(API_BASE = http://192.168.1.149:8585/api) Tj
+T*
+(WS_BASE = http://192.168.1.149:8585) Tj
+T*
+(Socket = http://192.168.1.149:8585/ws) Tj
+T*
+() Tj
+T*
+(Live:) Tj
+T*
+(API_BASE = https://crm.ridsys.in:8080/HealthCare/api) Tj
+T*
+(WS_BASE = https://crm.ridsys.in:8080/HealthCare) Tj
+T*
+(Socket = https://crm.ridsys.in:8080/HealthCare/ws) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(13. Frontend Example) Tj
+T*
+(--------------------) Tj
+T*
+(Use this as the idea, adapted to your Angular structure:) Tj
+T*
+() Tj
+T*
+(import SockJS from 'sockjs-client';) Tj
+T*
+(import { Client } from '@stomp/stompjs';) Tj
+T*
+() Tj
+T*
+(let stompClient: Client | null = null;) Tj
+T*
+() Tj
+T*
+(function connectForceLogoutSocket\(userId: number\) {) Tj
+T*
+(  const API_BASE = environment.apiUrl;) Tj
+T*
+(  const WS_BASE = API_BASE.replace\(/\\/api\\/?$/, ''\);) Tj
+T*
+() Tj
+T*
+(  stompClient = new Client\({) Tj
+T*
+(    webSocketFactory: \(\) => new SockJS\(`${WS_BASE}/ws`\),) Tj
+T*
+(    reconnectDelay: 5000,) Tj
+T*
+(    onConnect: \(\) => {) Tj
+T*
+(      stompClient?.subscribe\(`/topic/user/${userId}/session`, \(message\) => {) Tj
+T*
+(        const data = JSON.parse\(message.body\);) Tj
+T*
+() Tj
+T*
+(        if \(data.type === 'FORCE_LOGOUT'\) {) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 18 0 R >>
+endobj
+18 0 obj
+<< /Length 1763 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(          stompClient?.deactivate\(\);) Tj
+T*
+(          sessionStorage.clear\(\);) Tj
+T*
+(          router.navigateByUrl\('/login'\);) Tj
+T*
+(        }) Tj
+T*
+(      }\);) Tj
+T*
+(    }) Tj
+T*
+(  }\);) Tj
+T*
+() Tj
+T*
+(  stompClient.activate\(\);) Tj
+T*
+(}) Tj
+T*
+() Tj
+T*
+(function disconnectForceLogoutSocket\(\) {) Tj
+T*
+(  stompClient?.deactivate\(\);) Tj
+T*
+(  stompClient = null;) Tj
+T*
+(}) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(14. Important Frontend Rules) Tj
+T*
+(----------------------------) Tj
+T*
+(1\) Connect WebSocket only after login or when sessionStorage has user_id.) Tj
+T*
+(2\) Subscribe to /topic/user/{user_id}/session.) Tj
+T*
+(3\) If FORCE_LOGOUT arrives, clear sessionStorage and route to /login.) Tj
+T*
+(4\) Disconnect WebSocket on manual logout.) Tj
+T*
+(5\) Use environment URL, not fixed local IP.) Tj
+T*
+(6\) Keep HTTP interceptor 401 handling as backup.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(15. Important Backend Rules) Tj
+T*
+(---------------------------) Tj
+T*
+(1\) /ws/** must be permitted in WebSecurityConfig.) Tj
+T*
+(2\) Do not send sensitive data in WebSocket payload.) Tj
+T*
+(3\) Send only type, id, and user-friendly message.) Tj
+T*
+(4\) Keep JWT filter checks as backup.) Tj
+T*
+(5\) Keep login active checks to prevent deactivated users from logging in again.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(16. End-To-End Example) Tj
+T*
+(----------------------) Tj
+T*
+(Case A: Active scan center) Tj
+T*
+() Tj
+T*
+(1\) Radiologist logs in.) Tj
+T*
+(2\) Backend validates password.) Tj
+T*
+(3\) Backend checks scan center active = true.) Tj
+T*
+(4\) Backend returns JWT.) Tj
+T*
+(5\) UI stores token and user_id.) Tj
+T*
+(6\) UI connects to WebSocket.) Tj
+T*
+(7\) UI subscribes to /topic/user/291/session.) Tj
+T*
+(8\) No logout message is sent.) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 20 0 R >>
+endobj
+20 0 obj
+<< /Length 1947 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(9\) User works normally.) Tj
+T*
+() Tj
+T*
+(Case B: Scan center deactivated while user is logged in) Tj
+T*
+() Tj
+T*
+(1\) Admin deactivates scan center 29.) Tj
+T*
+(2\) Backend updates DB.) Tj
+T*
+(3\) Backend finds all scan center user IDs.) Tj
+T*
+(4\) Backend sends FORCE_LOGOUT to /topic/user/291/session.) Tj
+T*
+(5\) Browser receives message.) Tj
+T*
+(6\) UI clears sessionStorage.) Tj
+T*
+(7\) UI redirects to login.) Tj
+T*
+(8\) If user tries login again, backend blocks login.) Tj
+T*
+() Tj
+T*
+(Case C: WebSocket disconnected accidentally) Tj
+T*
+() Tj
+T*
+(1\) User stays logged in but socket disconnects.) Tj
+T*
+(2\) UI should reconnect automatically using reconnectDelay.) Tj
+T*
+(3\) If still disconnected, next API call sends JWT.) Tj
+T*
+(4\) AuthTokenFilter checks DB.) Tj
+T*
+(5\) If inactive, backend returns 401.) Tj
+T*
+(6\) UI interceptor clears session and redirects.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(17. Simple Mental Model) Tj
+T*
+(-----------------------) Tj
+T*
+(JWT token = identity card.) Tj
+T*
+() Tj
+T*
+(AuthTokenFilter = security guard checking the identity card and DB status on API calls.) Tj
+T*
+() Tj
+T*
+(WebSocket = phone line from backend to browser.) Tj
+T*
+() Tj
+T*
+(FORCE_LOGOUT message = backend calls the browser and says: logout now.) Tj
+T*
+() Tj
+T*
+(sessionStorage = frontend's local login memory.) Tj
+T*
+() Tj
+T*
+(Deactivation = admin disables hospital/scan center in DB, backend sends logout message,) Tj
+T*
+(frontend clears login memory.) Tj
+T*
+() Tj
+T*
+() Tj
+T*
+(18. Testing Checklist) Tj
+T*
+(---------------------) Tj
+T*
+(1\) Login as hospital/scan user.) Tj
+T*
+(2\) Confirm WebSocket connects to /ws.) Tj
+T*
+(3\) Confirm frontend subscribes to /topic/user/{user_id}/session.) Tj
+T*
+(4\) Deactivate hospital or scan center from admin.) Tj
+T*
+(5\) Backend should publish FORCE_LOGOUT.) Tj
+T*
+(6\) Browser should immediately redirect to login.) Tj
+T*
+(7\) Try logging in again with same user.) Tj
+ET
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 23 0 R >> >> /Contents 22 0 R >>
+endobj
+22 0 obj
+<< /Length 103 >>
+stream
+BT
+/F1 10 Tf
+50 780 Td
+14 TL
+(8\) Login should fail with unauthorized/inactive message.) Tj
+T*
+() Tj
+ET
+endstream
+endobj
+23 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+xref
+0 24
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000176 00000 n 
+0000000303 00000 n 
+0000002284 00000 n 
+0000002411 00000 n 
+0000003722 00000 n 
+0000003849 00000 n 
+0000005351 00000 n 
+0000005479 00000 n 
+0000007003 00000 n 
+0000007132 00000 n 
+0000008640 00000 n 
+0000008769 00000 n 
+0000010426 00000 n 
+0000010555 00000 n 
+0000012365 00000 n 
+0000012494 00000 n 
+0000014310 00000 n 
+0000014439 00000 n 
+0000016439 00000 n 
+0000016568 00000 n 
+0000016723 00000 n 
+trailer
+<< /Size 24 /Root 1 0 R >>
+startxref
+16792
+%%EOF

@@ -1,0 +1,427 @@
+
+HealthCare App: Session, JWT Token, and WebSocket Force Logout
+================================================================
+
+1. Big Picture
+--------------
+Your application uses JWT token authentication. This means the backend does not store a traditional server session for every logged-in user. Instead, after login, the backend gives the frontend a signed token. The frontend stores it and sends it with API requests.
+
+Now you also added WebSocket. WebSocket is used only to send an instant logout message from backend to frontend when a hospital or scan center is deactivated.
+
+So there are two protections:
+
+1) JWT + DB active check
+   - Used for login and normal API requests.
+   - Prevents inactive users from logging in.
+   - Blocks future API calls if hospital/scan center becomes inactive.
+
+2) WebSocket force logout
+   - Used for already-open browser tabs.
+   - Backend pushes a FORCE_LOGOUT message instantly.
+   - Frontend clears sessionStorage and redirects to login.
+
+
+2. What Is A Session In This App?
+---------------------------------
+In old server-side systems, a session means backend stores login state in memory/database.
+
+In your app, the frontend stores login state in browser sessionStorage:
+
+- auth_token
+- user_id
+- role
+- email
+- username
+- hospital/other info
+
+When user closes browser tab, sessionStorage is cleared by the browser.
+
+Important: The backend does not automatically know when a tab is open. That is why WebSocket is needed for instant logout.
+
+
+3. What Is A JWT Token?
+-----------------------
+JWT means JSON Web Token.
+
+After successful login, backend creates a token like:
+
+Header.Payload.Signature
+
+Example payload:
+
+{
+  "sub": "Saravanan@r.com",
+  "iat": 1781949071,
+  "exp": 1782035471
+}
+
+Meaning:
+
+- sub = username/email
+- iat = issued time
+- exp = expiry time
+- signature = proves token was created by backend
+
+Frontend sends this token on API calls:
+
+Authorization: Bearer <token>
+
+Backend reads the token, validates it, extracts username, and identifies the user.
+
+
+4. Login Flow From Start To End
+-------------------------------
+Step 1: User enters username and password.
+
+Step 2: Frontend calls:
+
+POST /api/auth/signin
+
+Body:
+
+{
+  "username": "user@email.com",
+  "password": "password"
+}
+
+Step 3: Backend checks username/password using Spring Security.
+
+Step 4: Backend checks whether the user is active.
+
+For scan center users:
+- scan center owner
+- radiologist
+- scan assistant
+
+Backend checks scan_centers.is_active and scan_centers.status.
+
+For hospital users:
+- hospital owner
+- doctor
+- nurse
+- receptionist
+- token operator
+
+Backend checks hospitals.isactive.
+
+Step 5: If active, backend returns JWT token and user details.
+
+Step 6: Frontend stores details in sessionStorage.
+
+Step 7: Frontend opens WebSocket connection and subscribes to:
+
+/topic/user/{user_id}/session
+
+Example:
+
+/topic/user/291/session
+
+
+5. Normal API Request Flow
+--------------------------
+When frontend calls any API, it sends:
+
+Authorization: Bearer <token>
+
+Backend AuthTokenFilter does:
+
+1) Read Authorization header.
+2) Validate JWT token.
+3) Extract username from token.
+4) Check scan center active status if user belongs to scan center.
+5) Check hospital active status if user belongs to hospital.
+6) If active, allow request.
+7) If inactive, return 401 Unauthorized.
+
+This is backup security. Even if WebSocket fails, the next API call is blocked.
+
+
+6. WebSocket Flow After Login
+-----------------------------
+Frontend connects once after login/app load:
+
+/ws
+
+With STOMP, frontend subscribes to:
+
+/topic/user/{user_id}/session
+
+Backend does not send anything during normal active usage.
+
+If user is active:
+- WebSocket stays connected.
+- No logout message is sent.
+- User continues using app normally.
+
+
+7. What Happens When Scan Center Is Deactivated?
+------------------------------------------------
+Step 1: Admin deactivates scan center from admin screen.
+
+Step 2: Backend updateCenter() changes:
+
+scan_centers.status = DEACTIVE
+scan_centers.is_active = false
+radiologists.isactive = false
+scan_assistants.isactive = false
+
+Step 3: Backend collects all user IDs linked to that scan center:
+
+- radiologists.user_id
+- scan_assistants.user_id
+
+Step 4: Backend sends WebSocket message to each user topic:
+
+/topic/user/{user_id}/session
+
+Payload:
+
+{
+  "type": "FORCE_LOGOUT",
+  "center_id": 29,
+  "message": "Your scan center has been deactivated. Please login again."
+}
+
+Step 5: Frontend receives message.
+
+Step 6: Frontend does:
+
+sessionStorage.clear();
+router.navigateByUrl('/login');
+
+Result: User is logged out immediately without waiting for another API call.
+
+
+8. What Happens When Hospital Is Deactivated?
+---------------------------------------------
+Step 1: Admin deactivates hospital.
+
+Step 2: Backend updates:
+
+hospitals.isactive = false
+
+Step 3: Backend collects all users linked to that hospital:
+
+- hospitals.user_id
+- doctors.user_id
+- nurses.user_id
+- receptionist.user_id
+- tokenist.user_id
+
+Step 4: Backend sends WebSocket message to each user topic:
+
+/topic/user/{user_id}/session
+
+Payload:
+
+{
+  "type": "FORCE_LOGOUT",
+  "hospital_id": 63,
+  "message": "Your hospital has been deactivated. Please login again."
+}
+
+Step 5: Frontend receives message and logs out.
+
+
+9. What If Hospital Or Scan Center Is Not Deactivated?
+------------------------------------------------------
+Nothing special happens.
+
+- User logs in.
+- Token is stored.
+- WebSocket connects.
+- User subscribes to topic.
+- Backend sends no FORCE_LOGOUT message.
+- User continues normally.
+- API calls continue working until token expires or user logs out.
+
+
+10. Why WebSocket Instead Of Polling API?
+-----------------------------------------
+Polling method:
+- UI calls /validate-session every 10 or 30 seconds.
+- Logout happens only after next polling call.
+- Extra API calls keep running.
+
+WebSocket method:
+- UI connects once.
+- Backend pushes message instantly.
+- No repeated API calls needed.
+- Better for instant logout.
+
+
+11. Backend Files Involved
+--------------------------
+WebSocketConfig.java
+- Enables WebSocket/STOMP.
+- Endpoint: /ws
+- Broker topic prefix: /topic
+
+ScanServiceImpl.java
+- Sends FORCE_LOGOUT when scan center is deactivated.
+
+ProfileServiceImpl.java
+- Sends FORCE_LOGOUT when hospital is deactivated.
+
+AuthController.java
+- Handles login.
+- Blocks login if hospital/scan center is inactive.
+
+AuthTokenFilter.java
+- Validates JWT on API requests.
+- Blocks inactive hospital/scan center users with 401.
+
+ScanCentersRepository.java
+- Finds active/inactive scan center for a username.
+
+HospitalsRepository.java
+- Finds active/inactive hospital for a username.
+- Finds all user IDs for a hospital.
+
+
+12. Frontend Files/Logic Needed
+-------------------------------
+Frontend needs a WebSocket service.
+
+Required libraries:
+
+npm install sockjs-client @stomp/stompjs
+
+Frontend should connect after login or app load if token exists.
+
+Do not hardcode IP address. Build WebSocket URL from environment API URL.
+
+Example:
+
+const API_BASE = environment.apiUrl;
+const WS_BASE = API_BASE.replace(/\/api\/?$/, '');
+
+Local:
+API_BASE = http://192.168.1.149:8585/api
+WS_BASE = http://192.168.1.149:8585
+Socket = http://192.168.1.149:8585/ws
+
+Live:
+API_BASE = https://crm.ridsys.in:8080/HealthCare/api
+WS_BASE = https://crm.ridsys.in:8080/HealthCare
+Socket = https://crm.ridsys.in:8080/HealthCare/ws
+
+
+13. Frontend Example
+--------------------
+Use this as the idea, adapted to your Angular structure:
+
+import SockJS from 'sockjs-client';
+import { Client } from '@stomp/stompjs';
+
+let stompClient: Client | null = null;
+
+function connectForceLogoutSocket(userId: number) {
+  const API_BASE = environment.apiUrl;
+  const WS_BASE = API_BASE.replace(/\/api\/?$/, '');
+
+  stompClient = new Client({
+    webSocketFactory: () => new SockJS(`${WS_BASE}/ws`),
+    reconnectDelay: 5000,
+    onConnect: () => {
+      stompClient?.subscribe(`/topic/user/${userId}/session`, (message) => {
+        const data = JSON.parse(message.body);
+
+        if (data.type === 'FORCE_LOGOUT') {
+          stompClient?.deactivate();
+          sessionStorage.clear();
+          router.navigateByUrl('/login');
+        }
+      });
+    }
+  });
+
+  stompClient.activate();
+}
+
+function disconnectForceLogoutSocket() {
+  stompClient?.deactivate();
+  stompClient = null;
+}
+
+
+14. Important Frontend Rules
+----------------------------
+1) Connect WebSocket only after login or when sessionStorage has user_id.
+2) Subscribe to /topic/user/{user_id}/session.
+3) If FORCE_LOGOUT arrives, clear sessionStorage and route to /login.
+4) Disconnect WebSocket on manual logout.
+5) Use environment URL, not fixed local IP.
+6) Keep HTTP interceptor 401 handling as backup.
+
+
+15. Important Backend Rules
+---------------------------
+1) /ws/** must be permitted in WebSecurityConfig.
+2) Do not send sensitive data in WebSocket payload.
+3) Send only type, id, and user-friendly message.
+4) Keep JWT filter checks as backup.
+5) Keep login active checks to prevent deactivated users from logging in again.
+
+
+16. End-To-End Example
+----------------------
+Case A: Active scan center
+
+1) Radiologist logs in.
+2) Backend validates password.
+3) Backend checks scan center active = true.
+4) Backend returns JWT.
+5) UI stores token and user_id.
+6) UI connects to WebSocket.
+7) UI subscribes to /topic/user/291/session.
+8) No logout message is sent.
+9) User works normally.
+
+Case B: Scan center deactivated while user is logged in
+
+1) Admin deactivates scan center 29.
+2) Backend updates DB.
+3) Backend finds all scan center user IDs.
+4) Backend sends FORCE_LOGOUT to /topic/user/291/session.
+5) Browser receives message.
+6) UI clears sessionStorage.
+7) UI redirects to login.
+8) If user tries login again, backend blocks login.
+
+Case C: WebSocket disconnected accidentally
+
+1) User stays logged in but socket disconnects.
+2) UI should reconnect automatically using reconnectDelay.
+3) If still disconnected, next API call sends JWT.
+4) AuthTokenFilter checks DB.
+5) If inactive, backend returns 401.
+6) UI interceptor clears session and redirects.
+
+
+17. Simple Mental Model
+-----------------------
+JWT token = identity card.
+
+AuthTokenFilter = security guard checking the identity card and DB status on API calls.
+
+WebSocket = phone line from backend to browser.
+
+FORCE_LOGOUT message = backend calls the browser and says: logout now.
+
+sessionStorage = frontend's local login memory.
+
+Deactivation = admin disables hospital/scan center in DB, backend sends logout message, frontend clears login memory.
+
+
+18. Testing Checklist
+---------------------
+1) Login as hospital/scan user.
+2) Confirm WebSocket connects to /ws.
+3) Confirm frontend subscribes to /topic/user/{user_id}/session.
+4) Deactivate hospital or scan center from admin.
+5) Backend should publish FORCE_LOGOUT.
+6) Browser should immediately redirect to login.
+7) Try logging in again with same user.
+8) Login should fail with unauthorized/inactive message.
+
